@@ -126,6 +126,67 @@
       gap: 0.45rem;
     }
 
+    .hero-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: 0.9rem;
+      margin-bottom: 1rem;
+    }
+
+    .date-selector {
+      display: grid;
+      gap: 0.45rem;
+      min-width: min(100%, 28rem);
+    }
+
+    .date-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .date-button,
+    .date-input {
+      min-height: 2.8rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font: inherit;
+    }
+
+    .date-button {
+      padding: 0.72rem 1rem;
+      background: rgba(255, 255, 255, 0.14);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+    }
+
+    .date-button:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .date-button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .date-input {
+      min-width: 12rem;
+      padding: 0.72rem 1rem;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+    }
+
+    .toolbar-card {
+      min-width: min(100%, 16rem);
+      min-height: auto;
+    }
+
     .count-chip,
     .pill {
       display: inline-flex;
@@ -247,6 +308,10 @@
       letter-spacing: 0.08em;
     }
 
+    .table-row-active td {
+      background: rgba(20, 116, 111, 0.1);
+    }
+
     #source-meta {
       display: grid;
       gap: 0.65rem;
@@ -301,6 +366,15 @@
         grid-template-columns: 1fr;
       }
 
+      .hero-toolbar {
+        align-items: stretch;
+      }
+
+      .date-selector,
+      .toolbar-card {
+        width: 100%;
+      }
+
       h2 {
         font-size: 1.45rem;
       }
@@ -314,8 +388,25 @@
       <h1>Marine Heat Stress Watch</h1>
       <p>
         Real protected-area polygons from MAPAMED, paired with operational NOAA Coral Reef Watch
-        sea-surface temperature and anomaly fields. Click a polygon to inspect the latest signal.
+        sea-surface temperature and anomaly fields. Use the date controls to inspect how the signal
+        evolves across the available observation window.
       </p>
+      <div class="hero-toolbar">
+        <div class="date-selector">
+          <span class="hero-label">Viewing Date</span>
+          <div class="date-controls">
+            <button type="button" class="date-button" id="date-prev">Previous</button>
+            <input type="date" class="date-input" id="date-picker" />
+            <button type="button" class="date-button" id="date-next">Next</button>
+          </div>
+          <span class="hero-subtle" id="date-hint">Loading available dates...</span>
+        </div>
+        <div class="hero-card toolbar-card">
+          <span class="hero-label">Viewing Snapshot</span>
+          <span class="hero-value" id="viewing-date">Loading...</span>
+          <span class="hero-subtle" id="viewing-note">Preparing selected date...</span>
+        </div>
+      </div>
       <div class="hero-grid">
         <div class="hero-card">
           <span class="hero-label">Latest Date</span>
@@ -333,7 +424,7 @@
           <span class="hero-subtle" id="source-kind">NOAA Coral Reef Watch + MAPAMED</span>
         </div>
         <div class="hero-card">
-          <span class="hero-label">Latest Classes</span>
+          <span class="hero-label">Displayed Classes</span>
           <div class="counts" id="alert-counts"></div>
         </div>
       </div>
@@ -350,7 +441,7 @@
         <section class="panel">
           <div class="panel-kicker">Selection</div>
           <h2 id="panel-title">Select a protected area</h2>
-          <p class="muted" id="panel-subtitle">Click a polygon on the map to inspect its latest conditions.</p>
+          <p class="muted" id="panel-subtitle">Click a polygon on the map to inspect its selected-date conditions.</p>
           <div class="metric-grid" id="summary"></div>
           <div id="summary-note" class="muted">No area selected yet.</div>
         </section>
@@ -361,7 +452,7 @@
         </section>
 
         <section class="panel">
-          <div class="panel-kicker">Latest Observations</div>
+          <div class="panel-kicker">Observation Window</div>
           <table>
             <thead>
               <tr>
@@ -408,12 +499,22 @@
 
     let selectedLayer = null;
     let geoJsonLayer = null;
+    let availableDates = [];
+    let latestAvailableDate = null;
+    let selectedDate = null;
+    let selectedMpaId = null;
+    let mapHasFocus = false;
+    const timeseriesCache = new Map();
 
     function formatNumber(value, digits = 2) {
       if (value === null || value === undefined || Number.isNaN(Number(value))) {
         return "--";
       }
       return Number(value).toFixed(digits);
+    }
+
+    function isoDate(value) {
+      return value ? String(value).slice(0, 10) : "";
     }
 
     function classPill(alertClass, count) {
@@ -444,7 +545,7 @@
     }
 
     function highlightLayer(layer) {
-      if (selectedLayer) {
+      if (selectedLayer && geoJsonLayer) {
         geoJsonLayer.resetStyle(selectedLayer);
       }
       selectedLayer = layer;
@@ -458,7 +559,7 @@
       }
     }
 
-    function drawChart(rows) {
+    function drawChart(rows, focusDate) {
       const svg = document.getElementById("chart");
       svg.innerHTML = "";
       if (!rows.length) {
@@ -497,10 +598,11 @@
       path.setAttribute("stroke-width", "3.5");
       svg.appendChild(path);
 
-      const lastPoint = points[points.length - 1];
+      const focusIndex = Math.max(rows.findIndex((row) => isoDate(row.date) === focusDate), 0);
+      const focusedPoint = points[focusIndex] || points[points.length - 1];
       const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      marker.setAttribute("cx", lastPoint[0]);
-      marker.setAttribute("cy", lastPoint[1]);
+      marker.setAttribute("cx", focusedPoint[0]);
+      marker.setAttribute("cy", focusedPoint[1]);
       marker.setAttribute("r", "5.5");
       marker.setAttribute("fill", "#f2a65a");
       marker.setAttribute("stroke", "#ffffff");
@@ -524,43 +626,105 @@
       return value.replaceAll("_", " ");
     }
 
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || `Request failed for ${url}`);
+      }
+      return payload;
+    }
+
+    async function getTimeseries(mpaId) {
+      if (!timeseriesCache.has(mpaId)) {
+        const rows = await fetchJson(`/timeseries/${mpaId}`);
+        timeseriesCache.set(mpaId, rows.map((row) => ({ ...row, date: isoDate(row.date) })));
+      }
+      return timeseriesCache.get(mpaId);
+    }
+
+    function rowForDate(rows, focusDate) {
+      return rows.find((row) => isoDate(row.date) === focusDate) || rows[rows.length - 1];
+    }
+
+    function renderDateCounts(features) {
+      const counts = {};
+      features.forEach((feature) => {
+        const alertClass = feature.properties.alert_class || "insufficient_data";
+        counts[alertClass] = (counts[alertClass] || 0) + 1;
+      });
+      const countsNode = document.getElementById("alert-counts");
+      countsNode.innerHTML = "";
+      Object.keys(colors).forEach((alertClass) => {
+        if (counts[alertClass]) {
+          countsNode.appendChild(classPill(alertClass, counts[alertClass]));
+        }
+      });
+      if (!countsNode.innerHTML) {
+        countsNode.appendChild(classPill("insufficient_data", 0));
+      }
+    }
+
+    function updateDateControls() {
+      const picker = document.getElementById("date-picker");
+      const previousButton = document.getElementById("date-prev");
+      const nextButton = document.getElementById("date-next");
+      const firstDate = availableDates[0] || "";
+      const lastDate = availableDates[availableDates.length - 1] || "";
+      picker.min = firstDate;
+      picker.max = lastDate;
+      picker.value = selectedDate || latestAvailableDate || "";
+      const selectedIndex = availableDates.indexOf(selectedDate);
+      previousButton.disabled = selectedIndex <= 0;
+      nextButton.disabled = selectedIndex < 0 || selectedIndex >= availableDates.length - 1;
+      document.getElementById("viewing-date").textContent = selectedDate || "--";
+      document.getElementById("viewing-note").textContent = selectedDate === latestAvailableDate
+        ? "Latest available output snapshot"
+        : "Historical daily snapshot selected";
+      document.getElementById("date-hint").textContent = firstDate && lastDate
+        ? `${firstDate} to ${lastDate}`
+        : "No dates available";
+    }
+
     async function loadTimeseries(mpaId, name, featureProperties) {
-      const response = await fetch(`/timeseries/${mpaId}`);
-      const rows = await response.json();
-      const latest = rows[rows.length - 1];
-      const eventDetail = latest.heatwave_status === "active"
-        ? `Event duration: ${latest.event_duration_days} day${latest.event_duration_days === 1 ? "" : "s"}`
-        : `Persistence: ${latest.persistence_days} day${latest.persistence_days === 1 ? "" : "s"}`;
+      const rows = await getTimeseries(mpaId);
+      const focused = rowForDate(rows, selectedDate);
+      const focusedDate = isoDate(focused.date);
+      const focusedIndex = Math.max(rows.findIndex((row) => isoDate(row.date) === focusedDate), 0);
+      const eventDetail = focused.heatwave_status === "active"
+        ? `Event duration: ${focused.event_duration_days} day${focused.event_duration_days === 1 ? "" : "s"}`
+        : `Persistence: ${focused.persistence_days} day${focused.persistence_days === 1 ? "" : "s"}`;
       document.getElementById("panel-title").textContent = name;
       document.getElementById("panel-subtitle").textContent =
-        featureProperties.DESIG_ENG || featureProperties.designation || "Protected area";
+        `${featureProperties.DESIG_ENG || featureProperties.designation || "Protected area"} • ${focusedDate}`;
       document.getElementById("summary").innerHTML = [
-        detailValue("Latest date", latest.date.slice(0, 10)),
-        detailValue("Mean SST", formatNumber(latest.mean_sst), " °C"),
-        detailValue("Anomaly", formatNumber(latest.anomaly_value), " °C"),
-        detailValue("Coverage", formatNumber((latest.coverage_fraction ?? 0) * 100, 0), "%"),
-        detailValue("Threshold", formatNumber(latest.threshold_sst), " Β°C"),
-        detailValue("Heatwave", humanizeHeatwave(latest.heatwave_category))
+        detailValue("Viewing date", focusedDate),
+        detailValue("Mean SST", formatNumber(focused.mean_sst), " °C"),
+        detailValue("Anomaly", formatNumber(focused.anomaly_value), " °C"),
+        detailValue("Coverage", formatNumber((focused.coverage_fraction ?? 0) * 100, 0), "%"),
+        detailValue("Threshold", formatNumber(focused.threshold_sst), " °C"),
+        detailValue("Heatwave", humanizeHeatwave(focused.heatwave_category))
       ].join("");
       document.getElementById("summary-note").innerHTML = `
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.65rem;">
-          <span class="pill" style="background:${colors[latest.alert_class] || colors.insufficient_data};">${latest.alert_class}</span>
+          <span class="pill" style="background:${colors[focused.alert_class] || colors.insufficient_data};">${focused.alert_class}</span>
           <span class="muted">${eventDetail}</span>
-          <span class="muted">Heatwave status: ${humanizeHeatwave(latest.heatwave_status)}</span>
+          <span class="muted">Heatwave status: ${humanizeHeatwave(focused.heatwave_status)}</span>
         </div>
-        ${latest.confidence_note}
+        ${focused.confidence_note}
       `;
-      drawChart(rows);
-      document.getElementById("timeseries-body").innerHTML = rows.slice(-14).reverse().map((row) => `
-        <tr>
-          <td>${row.date.slice(0, 10)}</td>
+      drawChart(rows, focusedDate);
+      const windowRows = rows.slice(Math.max(0, focusedIndex - 13), focusedIndex + 1).reverse();
+      document.getElementById("timeseries-body").innerHTML = windowRows.map((row) => `
+        <tr class="${isoDate(row.date) === focusedDate ? "table-row-active" : ""}">
+          <td>${isoDate(row.date)}</td>
           <td>${formatNumber(row.anomaly_value)}</td>
           <td><span class="pill" style="background:${colors[row.alert_class] || colors.insufficient_data};">${row.alert_class}</span></td>
         </tr>
       `).join("");
     }
 
-    function renderProvenance(health) {
+    function renderProvenance(health, alerts) {
       const details = health.details || {};
       const mpaSource = details.mpa_source || {};
       document.getElementById("source-name").textContent = health.source_name || "heatwatch";
@@ -571,31 +735,26 @@
         details.time_range ? `${details.time_range[0].slice(0, 10)} to ${details.time_range[1].slice(0, 10)}` : "No time range supplied";
       document.getElementById("mpa-source-count").textContent =
         `${mpaSource.feature_count ?? "--"} MAPAMED features in bbox`;
-
-      const counts = document.getElementById("alert-counts");
-      counts.innerHTML = "";
-      Object.entries(health.latest_alert_counts || {}).forEach(([alertClass, count]) => {
-        counts.appendChild(classPill(alertClass, count));
-      });
+      renderDateCounts(alerts.features || []);
 
       document.getElementById("source-meta").innerHTML = `
         <div><strong>SST source</strong><br />${health.files?.source_asset || "Unavailable"}</div>
         <div><strong>MPA source</strong><br />${mpaSource.resolved_from || "Unavailable"}</div>
+        <div><strong>Displayed date</strong><br />${selectedDate || "--"}</div>
         <div><strong>Analysis mode</strong><br />${details.methodology || "screening"} / ${details.anomaly_mode || "source"} anomaly</div>
         <div><strong>Skipped areas</strong><br />${(health.files?.skipped_mpas || "").split(",").filter(Boolean).length} polygons had no raster overlap in this bbox/window</div>
       `;
     }
 
-    async function init() {
-      populateLegend();
-      const [healthResponse, alertsResponse] = await Promise.all([
-        fetch("/health"),
-        fetch("/alerts/latest")
-      ]);
-      const health = await healthResponse.json();
-      const alerts = await alertsResponse.json();
+    async function loadAlertsForDate(health) {
+      const query = selectedDate ? `?date=${encodeURIComponent(selectedDate)}` : "";
+      const alerts = await fetchJson(`/alerts/latest${query}`);
+      renderProvenance(health, alerts);
 
-      renderProvenance(health);
+      if (geoJsonLayer) {
+        map.removeLayer(geoJsonLayer);
+      }
+      selectedLayer = null;
 
       geoJsonLayer = L.geoJSON(alerts, {
         style: featureStyle,
@@ -604,28 +763,82 @@
           layer.bindPopup(`
             <strong>${props.name}</strong><br />
             ${props.DESIG_ENG || props.designation || "Protected area"}<br />
-            Latest anomaly: ${formatNumber(props.anomaly_value)} °C<br />
+            Date: ${isoDate(props.date)}<br />
+            Anomaly: ${formatNumber(props.anomaly_value)} °C<br />
             Heatwave: ${humanizeHeatwave(props.heatwave_category)}<br />
             Class: ${props.alert_class}
           `);
           layer.on("click", () => {
+            selectedMpaId = props.mpa_id;
             highlightLayer(layer);
-            loadTimeseries(props.mpa_id, props.name, props);
+            loadTimeseries(props.mpa_id, props.name, props).catch((error) => {
+              console.error(error);
+            });
           });
         }
       }).addTo(map);
 
       if (alerts.features.length) {
-        map.fitBounds(geoJsonLayer.getBounds(), { padding: [24, 24] });
-        const firstFeature = alerts.features[0].properties;
-        const firstLayer = geoJsonLayer.getLayers()[0];
-        if (firstLayer) {
-          highlightLayer(firstLayer);
+        if (!mapHasFocus) {
+          map.fitBounds(geoJsonLayer.getBounds(), { padding: [24, 24] });
+          mapHasFocus = true;
         }
-        loadTimeseries(firstFeature.mpa_id, firstFeature.name, firstFeature);
+        const layers = geoJsonLayer.getLayers();
+        const matchingLayer = layers.find((layer) => layer.feature?.properties?.mpa_id === selectedMpaId) || layers[0];
+        if (matchingLayer) {
+          const props = matchingLayer.feature.properties;
+          selectedMpaId = props.mpa_id;
+          highlightLayer(matchingLayer);
+          await loadTimeseries(props.mpa_id, props.name, props);
+        }
       } else {
         map.setView([38, 25], 5);
       }
+    }
+
+    async function init() {
+      populateLegend();
+      const [health, datePayload] = await Promise.all([
+        fetchJson("/health"),
+        fetchJson("/dates")
+      ]);
+      availableDates = datePayload.dates || [];
+      latestAvailableDate = datePayload.latest_date || health.latest_date || null;
+      selectedDate = latestAvailableDate;
+      updateDateControls();
+
+      document.getElementById("date-picker").addEventListener("change", async (event) => {
+        const nextDate = event.target.value;
+        if (!availableDates.includes(nextDate)) {
+          updateDateControls();
+          return;
+        }
+        selectedDate = nextDate;
+        updateDateControls();
+        await loadAlertsForDate(health);
+      });
+
+      document.getElementById("date-prev").addEventListener("click", async () => {
+        const index = availableDates.indexOf(selectedDate);
+        if (index <= 0) {
+          return;
+        }
+        selectedDate = availableDates[index - 1];
+        updateDateControls();
+        await loadAlertsForDate(health);
+      });
+
+      document.getElementById("date-next").addEventListener("click", async () => {
+        const index = availableDates.indexOf(selectedDate);
+        if (index < 0 || index >= availableDates.length - 1) {
+          return;
+        }
+        selectedDate = availableDates[index + 1];
+        updateDateControls();
+        await loadAlertsForDate(health);
+      });
+
+      await loadAlertsForDate(health);
     }
 
     init().catch((error) => {

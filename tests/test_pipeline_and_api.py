@@ -28,6 +28,11 @@ def test_api_endpoints(demo_output: Path) -> None:
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
+    dates = client.get("/dates")
+    assert dates.status_code == 200
+    payload = dates.json()
+    assert payload["dates"]
+    assert payload["latest_date"] == payload["dates"][-1]
     alerts = client.get("/alerts/latest")
     assert alerts.status_code == 200
     assert alerts.json()["type"] == "FeatureCollection"
@@ -39,6 +44,27 @@ def test_api_endpoints(demo_output: Path) -> None:
     root = client.get("/")
     assert root.status_code == 200
     assert "Marine Heat Stress Watch" in root.text
+
+
+def test_api_historical_date_queries(demo_output: Path) -> None:
+    client = TestClient(create_app(demo_output))
+    dates_payload = client.get("/dates")
+    assert dates_payload.status_code == 200
+    selected_date = dates_payload.json()["dates"][0]
+
+    alerts = client.get(f"/alerts/latest?date={selected_date}")
+    assert alerts.status_code == 200
+    features = alerts.json()["features"]
+    assert features
+    assert {feature["properties"]["date"] for feature in features} == {selected_date}
+
+    missing_date = client.get("/alerts/latest?date=2099-01-01")
+    assert missing_date.status_code == 404
+    assert missing_date.json()["detail"] == "No rows found for date='2099-01-01'"
+
+    invalid_date = client.get("/alerts/latest?date=not-a-date")
+    assert invalid_date.status_code == 400
+    assert invalid_date.json()["detail"] == "Invalid date='not-a-date'. Expected YYYY-MM-DD."
 
 
 def test_stac_packaging(demo_output: Path, tmp_path: Path) -> None:
