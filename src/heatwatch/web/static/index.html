@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marine Heat Stress Watch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --paper: rgba(255, 255, 255, 0.88);
+      --ink: #132238;
+      --muted: #4b5d75;
+      --line: rgba(19, 34, 56, 0.12);
+      --hero-a: #0f3f68;
+      --hero-b: #14746f;
+      --accent: #f2a65a;
+      --normal: #2f7d59;
+      --watch: #e9a400;
+      --alert: #da6a00;
+      --severe: #b42318;
+      --insufficient: #6b7280;
+      --shadow: 0 24px 60px rgba(16, 31, 54, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Manrope", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(242, 166, 90, 0.18), transparent 30%),
+        radial-gradient(circle at bottom right, rgba(20, 116, 111, 0.14), transparent 25%),
+        var(--bg);
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 1rem;
+    }
+
+    .hero {
+      background:
+        linear-gradient(135deg, rgba(15, 63, 104, 0.94), rgba(20, 116, 111, 0.88)),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
+      color: white;
+      border-radius: 24px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.8;
+      margin-bottom: 0.4rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 3.2vw, 3.25rem);
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+    }
+
+    .hero p {
+      max-width: 68rem;
+      margin: 0.8rem 0 1.25rem;
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.8rem;
+    }
+
+    .hero-card {
+      padding: 0.95rem 1rem;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      min-height: 6.1rem;
+    }
+
+    .hero-label {
+      display: block;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.68);
+      margin-bottom: 0.45rem;
+    }
+
+    .hero-value {
+      display: block;
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .hero-subtle {
+      display: block;
+      margin-top: 0.5rem;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 0.88rem;
+    }
+
+    .counts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .count-chip,
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border-radius: 999px;
+      padding: 0.34rem 0.72rem;
+      color: white;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.9fr);
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--paper);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 22px;
+      padding: 1rem;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .panel + .panel {
+      margin-top: 1rem;
+    }
+
+    .panel-kicker {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: var(--muted);
+      margin-bottom: 0.45rem;
+    }
+
+    #map {
+      width: 100%;
+      height: 70vh;
+      min-height: 540px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.8rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.8rem;
+      line-height: 1.1;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.7rem;
+      margin-top: 1rem;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 0.75rem 0.85rem;
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 1.25rem;
+      margin-top: 0.2rem;
+    }
+
+    #summary-note {
+      margin-top: 0.9rem;
+      padding: 0.85rem 0.9rem;
+      border-radius: 16px;
+      background: rgba(20, 116, 111, 0.09);
+      color: var(--ink);
+    }
+
+    #chart {
+      width: 100%;
+      height: 200px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(15, 63, 104, 0.04), rgba(255, 255, 255, 0.9));
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      padding: 0.55rem 0.2rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(19, 34, 56, 0.08);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    #source-meta {
+      display: grid;
+      gap: 0.65rem;
+      font-size: 0.93rem;
+    }
+
+    #source-meta div {
+      padding: 0.7rem 0.8rem;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .leaflet-container {
+      font: inherit;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+    }
+
+    @media (max-width: 1100px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #map {
+        height: 58vh;
+        min-height: 440px;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .page {
+        padding: 0.7rem;
+      }
+
+      .hero,
+      .panel {
+        border-radius: 18px;
+      }
+
+      .hero-grid,
+      .metric-grid {
+        grid-template-columns: 1fr;
+      }
+
+      h2 {
+        font-size: 1.45rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="eyebrow">Eastern Mediterranean / public live sources</div>
+      <h1>Marine Heat Stress Watch</h1>
+      <p>
+        Real protected-area polygons from MAPAMED, paired with operational NOAA Coral Reef Watch
+        sea-surface temperature and anomaly fields. Click a polygon to inspect the latest signal.
+      </p>
+      <div class="hero-grid">
+        <div class="hero-card">
+          <span class="hero-label">Latest Date</span>
+          <span class="hero-value" id="latest-date">Loading...</span>
+          <span class="hero-subtle" id="window-range">Preparing time window...</span>
+        </div>
+        <div class="hero-card">
+          <span class="hero-label">Tracked Areas</span>
+          <span class="hero-value" id="mpa-count">--</span>
+          <span class="hero-subtle" id="mpa-source-count">MAPAMED features after bbox filter</span>
+        </div>
+        <div class="hero-card">
+          <span class="hero-label">Source Stack</span>
+          <span class="hero-value" id="source-name">Loading...</span>
+          <span class="hero-subtle" id="source-kind">NOAA Coral Reef Watch + MAPAMED</span>
+        </div>
+        <div class="hero-card">
+          <span class="hero-label">Latest Classes</span>
+          <div class="counts" id="alert-counts"></div>
+        </div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-kicker">Protected Areas</div>
+        <div id="map"></div>
+      </section>
+
+      <aside>
+        <section class="panel">
+          <div class="panel-kicker">Selection</div>
+          <h2 id="panel-title">Select a protected area</h2>
+          <p class="muted" id="panel-subtitle">Click a polygon on the map to inspect its latest conditions.</p>
+          <div class="metric-grid" id="summary"></div>
+          <div id="summary-note" class="muted">No area selected yet.</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-kicker">Recent Anomaly Trend</div>
+          <svg id="chart" viewBox="0 0 360 200" preserveAspectRatio="none"></svg>
+        </section>
+
+        <section class="panel">
+          <div class="panel-kicker">Latest Observations</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Anomaly</th>
+                <th>Class</th>
+              </tr>
+            </thead>
+            <tbody id="timeseries-body"></tbody>
+          </table>
+        </section>
+
+        <section class="panel">
+          <div class="panel-kicker">Provenance</div>
+          <div id="source-meta"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const colors = {
+      normal: getComputedStyle(document.documentElement).getPropertyValue("--normal").trim(),
+      watch: getComputedStyle(document.documentElement).getPropertyValue("--watch").trim(),
+      alert: getComputedStyle(document.documentElement).getPropertyValue("--alert").trim(),
+      severe: getComputedStyle(document.documentElement).getPropertyValue("--severe").trim(),
+      insufficient_data: getComputedStyle(document.documentElement).getPropertyValue("--insufficient").trim()
+    };
+
+    const map = L.map("map", {
+      zoomControl: true,
+      attributionControl: true
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 11,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    let selectedLayer = null;
+    let geoJsonLayer = null;
+
+    function formatNumber(value, digits = 2) {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) {
+        return "--";
+      }
+      return Number(value).toFixed(digits);
+    }
+
+    function classPill(alertClass, count) {
+      const chip = document.createElement("span");
+      chip.className = "count-chip";
+      chip.style.background = colors[alertClass] || colors.insufficient_data;
+      chip.textContent = count === undefined ? alertClass : `${alertClass}: ${count}`;
+      return chip;
+    }
+
+    function populateLegend() {
+      const legend = document.getElementById("legend");
+      legend.innerHTML = "";
+      Object.keys(colors).forEach((alertClass) => {
+        legend.appendChild(classPill(alertClass));
+      });
+    }
+
+    function featureStyle(feature) {
+      const alertClass = feature.properties.alert_class || "normal";
+      return {
+        color: "#17324c",
+        weight: 1.4,
+        opacity: 0.9,
+        fillColor: colors[alertClass] || colors.insufficient_data,
+        fillOpacity: 0.7
+      };
+    }
+
+    function highlightLayer(layer) {
+      if (selectedLayer) {
+        geoJsonLayer.resetStyle(selectedLayer);
+      }
+      selectedLayer = layer;
+      layer.setStyle({
+        weight: 3,
+        color: "#ffffff",
+        fillOpacity: 0.88
+      });
+      if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
+        layer.bringToFront();
+      }
+    }
+
+    function drawChart(rows) {
+      const svg = document.getElementById("chart");
+      svg.innerHTML = "";
+      if (!rows.length) {
+        return;
+      }
+
+      const values = rows.map((row) => Number(row.anomaly_value ?? 0));
+      const min = Math.min(...values, 0);
+      const max = Math.max(...values, 1);
+      const toPoint = (value, index) => {
+        const x = 28 + (index / Math.max(rows.length - 1, 1)) * 304;
+        const y = 164 - ((value - min) / (max - min || 1)) * 118;
+        return [x, y];
+      };
+      const points = values.map(toPoint);
+
+      const zeroY = 164 - ((0 - min) / (max - min || 1)) * 118;
+      const zeroLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      zeroLine.setAttribute("x1", "24");
+      zeroLine.setAttribute("x2", "336");
+      zeroLine.setAttribute("y1", zeroY);
+      zeroLine.setAttribute("y2", zeroY);
+      zeroLine.setAttribute("stroke", "rgba(19, 34, 56, 0.25)");
+      zeroLine.setAttribute("stroke-dasharray", "6 4");
+      svg.appendChild(zeroLine);
+
+      const area = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      area.setAttribute("d", `${points.map((point, index) => `${index === 0 ? "M" : "L"} ${point[0]} ${point[1]}`).join(" ")} L 336 164 L 28 164 Z`);
+      area.setAttribute("fill", "rgba(20, 116, 111, 0.16)");
+      svg.appendChild(area);
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", points.map((point, index) => `${index === 0 ? "M" : "L"} ${point[0]} ${point[1]}`).join(" "));
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "#0f3f68");
+      path.setAttribute("stroke-width", "3.5");
+      svg.appendChild(path);
+
+      const lastPoint = points[points.length - 1];
+      const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      marker.setAttribute("cx", lastPoint[0]);
+      marker.setAttribute("cy", lastPoint[1]);
+      marker.setAttribute("r", "5.5");
+      marker.setAttribute("fill", "#f2a65a");
+      marker.setAttribute("stroke", "#ffffff");
+      marker.setAttribute("stroke-width", "2");
+      svg.appendChild(marker);
+    }
+
+    function detailValue(label, value, suffix = "") {
+      return `
+        <div class="metric">
+          <span class="muted">${label}</span>
+          <strong>${value}${suffix}</strong>
+        </div>
+      `;
+    }
+
+    function humanizeHeatwave(value) {
+      if (!value || value === "none") {
+        return "None";
+      }
+      return value.replaceAll("_", " ");
+    }
+
+    async function loadTimeseries(mpaId, name, featureProperties) {
+      const response = await fetch(`/timeseries/${mpaId}`);
+      const rows = await response.json();
+      const latest = rows[rows.length - 1];
+      const eventDetail = latest.heatwave_status === "active"
+        ? `Event duration: ${latest.event_duration_days} day${latest.event_duration_days === 1 ? "" : "s"}`
+        : `Persistence: ${latest.persistence_days} day${latest.persistence_days === 1 ? "" : "s"}`;
+      document.getElementById("panel-title").textContent = name;
+      document.getElementById("panel-subtitle").textContent =
+        featureProperties.DESIG_ENG || featureProperties.designation || "Protected area";
+      document.getElementById("summary").innerHTML = [
+        detailValue("Latest date", latest.date.slice(0, 10)),
+        detailValue("Mean SST", formatNumber(latest.mean_sst), " °C"),
+        detailValue("Anomaly", formatNumber(latest.anomaly_value), " °C"),
+        detailValue("Coverage", formatNumber((latest.coverage_fraction ?? 0) * 100, 0), "%"),
+        detailValue("Threshold", formatNumber(latest.threshold_sst), " Β°C"),
+        detailValue("Heatwave", humanizeHeatwave(latest.heatwave_category))
+      ].join("");
+      document.getElementById("summary-note").innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.65rem;">
+          <span class="pill" style="background:${colors[latest.alert_class] || colors.insufficient_data};">${latest.alert_class}</span>
+          <span class="muted">${eventDetail}</span>
+          <span class="muted">Heatwave status: ${humanizeHeatwave(latest.heatwave_status)}</span>
+        </div>
+        ${latest.confidence_note}
+      `;
+      drawChart(rows);
+      document.getElementById("timeseries-body").innerHTML = rows.slice(-14).reverse().map((row) => `
+        <tr>
+          <td>${row.date.slice(0, 10)}</td>
+          <td>${formatNumber(row.anomaly_value)}</td>
+          <td><span class="pill" style="background:${colors[row.alert_class] || colors.insufficient_data};">${row.alert_class}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderProvenance(health) {
+      const details = health.details || {};
+      const mpaSource = details.mpa_source || {};
+      document.getElementById("source-name").textContent = health.source_name || "heatwatch";
+      document.getElementById("source-kind").textContent = "NOAA Coral Reef Watch + MAPAMED";
+      document.getElementById("latest-date").textContent = health.latest_date || "--";
+      document.getElementById("mpa-count").textContent = String(health.mpa_count ?? "--");
+      document.getElementById("window-range").textContent =
+        details.time_range ? `${details.time_range[0].slice(0, 10)} to ${details.time_range[1].slice(0, 10)}` : "No time range supplied";
+      document.getElementById("mpa-source-count").textContent =
+        `${mpaSource.feature_count ?? "--"} MAPAMED features in bbox`;
+
+      const counts = document.getElementById("alert-counts");
+      counts.innerHTML = "";
+      Object.entries(health.latest_alert_counts || {}).forEach(([alertClass, count]) => {
+        counts.appendChild(classPill(alertClass, count));
+      });
+
+      document.getElementById("source-meta").innerHTML = `
+        <div><strong>SST source</strong><br />${health.files?.source_asset || "Unavailable"}</div>
+        <div><strong>MPA source</strong><br />${mpaSource.resolved_from || "Unavailable"}</div>
+        <div><strong>Analysis mode</strong><br />${details.methodology || "screening"} / ${details.anomaly_mode || "source"} anomaly</div>
+        <div><strong>Skipped areas</strong><br />${(health.files?.skipped_mpas || "").split(",").filter(Boolean).length} polygons had no raster overlap in this bbox/window</div>
+      `;
+    }
+
+    async function init() {
+      populateLegend();
+      const [healthResponse, alertsResponse] = await Promise.all([
+        fetch("/health"),
+        fetch("/alerts/latest")
+      ]);
+      const health = await healthResponse.json();
+      const alerts = await alertsResponse.json();
+
+      renderProvenance(health);
+
+      geoJsonLayer = L.geoJSON(alerts, {
+        style: featureStyle,
+        onEachFeature: (feature, layer) => {
+          const props = feature.properties;
+          layer.bindPopup(`
+            <strong>${props.name}</strong><br />
+            ${props.DESIG_ENG || props.designation || "Protected area"}<br />
+            Latest anomaly: ${formatNumber(props.anomaly_value)} °C<br />
+            Heatwave: ${humanizeHeatwave(props.heatwave_category)}<br />
+            Class: ${props.alert_class}
+          `);
+          layer.on("click", () => {
+            highlightLayer(layer);
+            loadTimeseries(props.mpa_id, props.name, props);
+          });
+        }
+      }).addTo(map);
+
+      if (alerts.features.length) {
+        map.fitBounds(geoJsonLayer.getBounds(), { padding: [24, 24] });
+        const firstFeature = alerts.features[0].properties;
+        const firstLayer = geoJsonLayer.getLayers()[0];
+        if (firstLayer) {
+          highlightLayer(firstLayer);
+        }
+        loadTimeseries(firstFeature.mpa_id, firstFeature.name, firstFeature);
+      } else {
+        map.setView([38, 25], 5);
+      }
+    }
+
+    init().catch((error) => {
+      console.error(error);
+      document.getElementById("panel-title").textContent = "Unable to load data";
+      document.getElementById("panel-subtitle").textContent = "Check the service logs for details.";
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Example configuration for switching the same pipeline to a live EDITO STAC API.
+# Replace the collection, bbox, and time range according to the dataset you choose.
+# The public EDITO data catalog base URL is documented as:
+# https://api.dive.edito.eu/data
+
+ingest:
+  stac_endpoint: https://api.dive.edito.eu/data
+  collection_id: climate_forecast-sea_water_potential_temperature
+  asset_key: data
+  bbox: [23.0, 34.0, 25.6, 36.2]
+  time_range: [2025-08-01T00:00:00Z, 2025-08-10T00:00:00Z]
+  variable_mapping:
+    temperature: ["analysed_sst", "sea_surface_temperature", "sst"]
+    anomaly: ["sst_anomaly", "temperature_anomaly"]
+    latitude: ["lat", "latitude", "y"]
+    longitude: ["lon", "longitude", "x"]
+    time: ["time"]
+thresholds_path: thresholds.operational.yaml
+mpa_path: ../data/demo/mpas.geojson
+output_dir: ../demo_output
+source_name: edito-stac

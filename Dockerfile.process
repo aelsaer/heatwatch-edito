@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY config ./config
+COPY data/demo ./data/demo
+RUN pip install --no-cache-dir . "awscli>=1.37,<2"
+ENV PYTHONUNBUFFERED=1
+ENV HEATWATCH_PIPELINE_CONFIG=/data/input/pipeline.yaml
+ENV HEATWATCH_OUTPUT_DIR=/data/output
+ENTRYPOINT ["python", "-m", "heatwatch.cli", "process", "run"]
+CMD []

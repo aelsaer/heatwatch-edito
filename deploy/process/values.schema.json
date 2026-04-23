@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": {"type": "string", "title": "Process image repository"},
+        "tag": {"type": "string", "title": "Process image tag"}
+      },
+      "required": ["repository", "tag"]
+    },
+    "runtime": {
+      "type": "object",
+      "properties": {
+        "pipelineConfigPath": {"type": "string", "title": "Pipeline config path inside the input volume"},
+        "outputDir": {"type": "string", "title": "Output directory inside the process container"},
+        "logLevel": {"type": "string", "title": "Runtime log level"},
+        "sourceName": {"type": "string", "title": "Optional manifest source name override"}
+      },
+      "required": ["pipelineConfigPath", "outputDir"]
+    },
+    "s3": {
+      "type": "object",
+      "properties": {
+        "inputPath": {"type": "string", "title": "Input S3 path"},
+        "outputPath": {"type": "string", "title": "Output S3 path"}
+      },
+      "required": ["inputPath", "outputPath"]
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "properties": {
+            "cpu": {"type": "string"},
+            "memory": {"type": "string"}
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "cpu": {"type": "string"},
+            "memory": {"type": "string"}
+          }
+        }
+      }
+    }
+  },
+  "required": ["image", "runtime", "s3"]
+}

@@ -1,0 +1,16 @@
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.venv-wsl/
+demo_output/
+real_output/
+data/cache/
+*.egg-info/
+PKG-INFO
+*.pyc
+*.pyo
+*.pyd
+.ipynb_checkpoints/
+.DS_Store

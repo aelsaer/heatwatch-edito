@@ -1,0 +1,7 @@
+methodology: operational_heatwave
+minimum_coverage_fraction: 0.5
+heatwave_percentile: 90.0
+heatwave_min_duration_days: 5
+heatwave_max_gap_days: 2
+heatwave_climatology_half_window_days: 5
+minimum_baseline_observations: 5

@@ -1,0 +1,8 @@
+methodology: screening
+watch_anomaly: 0.8
+alert_anomaly: 1.5
+severe_anomaly: 2.2
+watch_persistence_days: 2
+alert_persistence_days: 3
+severe_persistence_days: 4
+minimum_coverage_fraction: 0.5

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: heatwatch-process
+description: HeatWatch batch process for EDITO-compatible deployment
+version: 0.1.0
+appVersion: "0.1.0"

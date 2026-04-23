@@ -1,0 +1,27 @@
+ingest:
+  stac_endpoint: https://api.dive.edito.eu/data
+  collection_id: climate_forecast-sea_surface_temperature
+  asset_key: arco-time-series
+  item_property_contains:
+    productIdentifier: SST_MED_SST_L4_REP_OBSERVATIONS_010_021
+  bbox: [22.0, 34.0, 29.0, 41.0]
+  time_range: ["2026-02-25T00:00:00Z", "2026-03-10T00:00:00Z"]
+  variable_mapping:
+    temperature: ["analysed_sst", "sea_surface_temperature", "sst"]
+    anomaly: ["sst_anomaly", "temperature_anomaly"]
+    latitude: ["latitude", "lat", "y"]
+    longitude: ["longitude", "lon", "x"]
+    time: ["time"]
+  crs_override: EPSG:4326
+  anomaly_mode: daily_climatology
+  baseline_years: [1991, 2020]
+thresholds_path: thresholds.operational.yaml
+mpa:
+  url: https://mapamed.org/php/layers/getMPAs_national_statute.php
+  local_cache_path: ../data/cache/mapamed-national-statute-eastern-med.geojson
+  id_field: MAPAMED_ID
+  name_field: NAME
+  bbox: [22.0, 34.0, 29.0, 41.0]
+  max_features: 30
+output_dir: ../real_output
+source_name: medsea-sst-mapamed

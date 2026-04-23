@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "heatwatch-process.fullname" . }}
+spec:
+  backoffLimit: {{ .Values.job.backoffLimit }}
+  ttlSecondsAfterFinished: {{ .Values.job.ttlSecondsAfterFinished }}
+  template:
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: data
+          emptyDir: {}
+      initContainers:
+        - name: s3-download
+          image: {{ .Values.awsCliImage }}
+          command: ["sh", "-c", "aws s3 sync {{ .Values.s3.inputPath }} /data/input/"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: heatwatch-process
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: HEATWATCH_PIPELINE_CONFIG
+              value: {{ .Values.runtime.pipelineConfigPath | quote }}
+            - name: HEATWATCH_OUTPUT_DIR
+              value: {{ .Values.runtime.outputDir | quote }}
+            - name: HEATWATCH_LOG_LEVEL
+              value: {{ .Values.runtime.logLevel | quote }}
+            - name: HEATWATCH_S3_OUTPUT_PATH
+              value: {{ .Values.s3.outputPath | quote }}
+          {{- if .Values.runtime.sourceName }}
+            - name: HEATWATCH_SOURCE_NAME
+              value: {{ .Values.runtime.sourceName | quote }}
+          {{- end }}
+          command:
+            - sh
+            - -c
+          args:
+            - >-
+              python -m heatwatch.cli process run &&
+              aws s3 sync "${HEATWATCH_OUTPUT_DIR}/" "${HEATWATCH_S3_OUTPUT_PATH}"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

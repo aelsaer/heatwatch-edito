@@ -1,0 +1,28 @@
+image:
+  repository: ghcr.io/your-org/heatwatch-process
+  tag: latest
+  pullPolicy: IfNotPresent
+
+job:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+
+runtime:
+  pipelineConfigPath: /data/input/pipeline.yaml
+  outputDir: /data/output
+  logLevel: info
+  sourceName: ""
+
+s3:
+  inputPath: s3://your-bucket/heatwatch/input/
+  outputPath: s3://your-bucket/heatwatch/output/
+
+awsCliImage: public.ecr.aws/aws-cli/aws-cli:2.17.20
+
+resources:
+  requests:
+    cpu: "2"
+    memory: 4Gi
+  limits:
+    cpu: "4"
+    memory: 8Gi

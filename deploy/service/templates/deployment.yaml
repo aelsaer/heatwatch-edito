@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "heatwatch-service.fullname" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "heatwatch-service.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "heatwatch-service.name" . }}
+    spec:
+      volumes:
+        - name: output-data
+          emptyDir: {}
+      {{- if .Values.outputBootstrap.enabled }}
+      initContainers:
+        - name: output-bootstrap
+          image: {{ .Values.outputBootstrap.awsCliImage | quote }}
+          command:
+            - sh
+            - -c
+          args:
+            - >-
+              aws s3 sync {{ .Values.outputBootstrap.sourcePath | quote }} {{ .Values.runtime.outputDir | quote }}/
+          volumeMounts:
+            - name: output-data
+              mountPath: {{ .Values.runtime.outputDir | quote }}
+      {{- end }}
+      containers:
+        - name: heatwatch-service
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: HEATWATCH_OUTPUT_DIR
+              value: {{ .Values.runtime.outputDir | quote }}
+            - name: HEATWATCH_HOST
+              value: {{ .Values.runtime.host | quote }}
+            - name: HEATWATCH_PORT
+              value: {{ .Values.runtime.port | quote }}
+            - name: HEATWATCH_LOG_LEVEL
+              value: {{ .Values.runtime.logLevel | quote }}
+          command: ["python", "-m", "heatwatch.cli", "serve"]
+          volumeMounts:
+            - name: output-data
+              mountPath: {{ .Values.runtime.outputDir | quote }}
+          ports:
+            - containerPort: {{ .Values.runtime.port }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.runtime.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

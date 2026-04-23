@@ -1,0 +1,13 @@
+ingest:
+  stac_item_path: ../data/demo/stac/item.json
+  asset_key: data
+  variable_mapping:
+    temperature: ["analysed_sst", "sea_surface_temperature", "sst"]
+    anomaly: ["sst_anomaly"]
+    latitude: ["lat", "latitude", "y"]
+    longitude: ["lon", "longitude", "x"]
+    time: ["time"]
+thresholds_path: thresholds.demo.yaml
+mpa_path: ../data/demo/mpas.geojson
+output_dir: ../demo_output
+source_name: demo-local-stac

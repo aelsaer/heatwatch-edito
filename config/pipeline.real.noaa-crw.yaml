@@ -1,0 +1,28 @@
+ingest:
+  asset_href: "https://coastwatch.noaa.gov/erddap/griddap/noaacrwsstDaily.nc?analysed_sst[(2026-04-06T12:00:00Z):1:(2026-04-19T12:00:00Z)][(34):1:(41)][(22):1:(29)]"
+  auxiliary_asset_href: "https://coastwatch.noaa.gov/erddap/griddap/noaacrwsstanomalyDaily.nc?sea_surface_temperature_anomaly[(2026-04-06T12:00:00Z):1:(2026-04-19T12:00:00Z)][(34):1:(41)][(22):1:(29)]"
+  local_cache_path: ../data/cache/noaa-crw
+  variable_mapping:
+    temperature: ["analysed_sst", "sea_surface_temperature", "sst"]
+    anomaly: ["sst_anomaly", "temperature_anomaly"]
+    latitude: ["latitude", "lat", "y"]
+    longitude: ["longitude", "lon", "x"]
+    time: ["time"]
+  auxiliary_variable_mapping:
+    anomaly: ["sea_surface_temperature_anomaly", "sst_anomaly", "temperature_anomaly"]
+    latitude: ["latitude", "lat", "y"]
+    longitude: ["longitude", "lon", "x"]
+    time: ["time"]
+  crs_override: EPSG:4326
+  anomaly_mode: source
+  time_range: ["2026-04-06T12:00:00Z", "2026-04-19T12:00:00Z"]
+thresholds_path: thresholds.demo.yaml
+mpa:
+  url: https://mapamed.org/php/layers/getMPAs_national_statute.php
+  local_cache_path: ../data/cache/mapamed-national-statute-eastern-med.geojson
+  id_field: MAPAMED_ID
+  name_field: NAME
+  bbox: [22.0, 34.0, 29.0, 41.0]
+  max_features: 30
+output_dir: ../real_output
+source_name: noaa-crw-mapamed

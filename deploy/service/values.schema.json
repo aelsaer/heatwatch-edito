@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": {"type": "string", "title": "Service image repository"},
+        "tag": {"type": "string", "title": "Service image tag"}
+      },
+      "required": ["repository", "tag"]
+    },
+    "runtime": {
+      "type": "object",
+      "properties": {
+        "outputDir": {"type": "string", "title": "Mounted output directory"},
+        "host": {"type": "string", "title": "Service bind host"},
+        "port": {"type": "integer", "title": "Service bind port"},
+        "logLevel": {"type": "string", "title": "Service log level"}
+      },
+      "required": ["outputDir", "host", "port"]
+    },
+    "outputBootstrap": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "sourcePath": {"type": "string", "title": "S3 path used to bootstrap service outputs"},
+        "awsCliImage": {"type": "string", "title": "AWS CLI image for output bootstrap"}
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "host": {"type": "string"},
+        "path": {"type": "string"}
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "properties": {
+            "cpu": {"type": "string"},
+            "memory": {"type": "string"}
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "cpu": {"type": "string"},
+            "memory": {"type": "string"}
+          }
+        }
+      }
+    }
+  },
+  "required": ["image", "runtime"]
+}
